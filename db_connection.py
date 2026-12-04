@@ -1,4 +1,5 @@
 import psycopg2
+from psycopg2 import sql
 import streamlit as st
 
 DB_HOST = st.secrets["DB_HOST"]
@@ -39,19 +40,19 @@ def execute_query_as_role(role_name, query, params=None):
     conn = get_connection()
     try:
         with conn.cursor() as cur:
-            cur.execute(f"SET ROLE {role_name};")
+            cur.execute(sql.SQL("SET ROLE {};").format(sql.Identifier(role_name)))
             cur.execute("SET TIME ZONE 'Asia/Kolkata';")
             cur.execute(query, params)
             data = None
-            columns = None            
-            if cur.description: 
+            columns = None
+            if cur.description:
                 columns = [desc[0] for desc in cur.description]
                 data = cur.fetchall()
             else:
                 if cur.rowcount == 0:
                     raise Exception("No matching records found in the database. Please check the ID.")
-            conn.commit()
             cur.execute("RESET ROLE;")
+            conn.commit()
             return {"status": "success", "data": data, "columns": columns}
     except psycopg2.errors.InsufficientPrivilege:
         try:
